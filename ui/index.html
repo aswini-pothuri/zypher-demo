@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zypher + MCP Demo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f1419; color: #e0e0e0; padding: 2rem; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 2rem; margin-bottom: 0.5rem; color: #fff; }
+    .subtitle { font-size: 0.9rem; color: #888; margin-bottom: 2rem; }
+    .panel { background: #1a1f2b; border: 1px solid #333; border-radius: 8px; padding: 2rem; margin-bottom: 1.5rem; }
+    .panel h2 { font-size: 1.2rem; margin-bottom: 1rem; color: #64b5f6; }
+    input[type="file"] { display: block; margin-bottom: 1rem; color: #e0e0e0; }
+    input[type="text"] { width: 100%; padding: 0.75rem; margin-bottom: 1rem; background: #0f1419; border: 1px solid #444; border-radius: 4px; color: #e0e0e0; font-size: 1rem; }
+    input[type="text"]:focus { outline: none; border-color: #64b5f6; }
+    button { padding: 0.75rem 1.5rem; background: #1976d2; color: #fff; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; transition: background 0.2s; }
+    button:hover { background: #1565c0; }
+    button:disabled { background: #666; cursor: not-allowed; }
+    .status { font-size: 0.9rem; margin-top: 0.5rem; color: #888; }
+    .success { color: #4caf50; }
+    .error { color: #f44336; }
+    #answer { background: #0f1419; border: 1px solid #444; border-radius: 4px; padding: 1rem; white-space: pre-wrap; word-wrap: break-word; font-size: 0.95rem; line-height: 1.6; min-height: 200px; max-height: 600px; overflow-y: auto; }
+    .loading { color: #64b5f6; font-style: italic; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Zypher + MCP Demo</h1>
+    <p class="subtitle">Upload a file and ask questions about it</p>
+
+    <div class="panel">
+      <h2>1. Upload File</h2>
+      <input type="file" id="fileInput" accept=".pdf,.docx,.doc,.txt,.md,.json,.csv,.log" />
+      <button id="uploadBtn">Upload</button>
+      <div class="status" id="uploadStatus"></div>
+    </div>
+
+    <div class="panel">
+      <h2>2. Ask Question</h2>
+      <input type="text" id="questionInput" placeholder="Ask a question about the uploaded file..." />
+      <button id="askBtn" disabled>Ask</button>
+      <div class="status" id="askStatus"></div>
+    </div>
+
+    <div class="panel">
+      <h2>3. Response</h2>
+      <div id="answer">Upload a file and ask a question to see the response.</div>
+    </div>
+  </div>
+
+  <script>
+    let currentFile = null;
+
+    document.getElementById("uploadBtn").onclick = async () => {
+      const file = document.getElementById("fileInput").files[0];
+      if (!file) return;
+      currentFile = file.name;
+      const formData = new FormData();
+      formData.append("file", file);
+      const status = document.getElementById("uploadStatus");
+      status.textContent = "Uploading...";
+      status.className = "status loading";
+      try {
+        const resp = await fetch("/upload", { method: "POST", body: formData });
+        const data = await resp.json();
+        if (resp.ok) {
+          status.textContent = `✓ Uploaded: ${file.name}`;
+          status.className = "status success";
+          document.getElementById("askBtn").disabled = false;
+        } else {
+          status.textContent = `✗ Error: ${data.error}`;
+          status.className = "status error";
+        }
+      } catch (err) {
+        status.textContent = `✗ Error: ${err.message}`;
+        status.className = "status error";
+      }
+    };
+
+    document.getElementById("askBtn").onclick = async () => {
+      const question = document.getElementById("questionInput").value;
+      if (!question || !currentFile) return;
+      const status = document.getElementById("askStatus");
+      const answer = document.getElementById("answer");
+      status.textContent = "Processing...";
+      status.className = "status loading";
+      answer.textContent = "Processing...";
+      try {
+        const resp = await fetch("/ask", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ question, filename: currentFile })
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+          status.textContent = "✓ Done";
+          status.className = "status success";
+          answer.textContent = data.answer;
+        } else {
+          status.textContent = `✗ Error: ${data.error}`;
+          status.className = "status error";
+          answer.textContent = `Error: ${data.error}`;
+        }
+      } catch (err) {
+        status.textContent = `✗ Error: ${err.message}`;
+        status.className = "status error";
+        answer.textContent = `Error: ${err.message}`;
+      }
+    };
+
+    document.getElementById("questionInput").onkeydown = (e) => {
+      if (e.key === "Enter") document.getElementById("askBtn").click();
+    };
+  </script>
+</body>
+</html>

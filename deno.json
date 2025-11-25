@@ -1,0 +1,9 @@
+{
+  "imports": {
+    "std/http": "https://deno.land/std@0.203.0/http/mod.ts"
+  },
+  "tasks": {
+    "dev": "deno run --allow-net --allow-read server.ts",
+    "test": "deno test --allow-all"
+  }
+}
